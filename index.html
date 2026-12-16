@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Peta Lokasi</title>
+  <title>Peta Lokasi &amp; Rencana Tanam Sawit</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -14,109 +15,86 @@
       background: #f5f5f5;
       color: #222;
     }
-    header {
-      padding: 1.25rem 1rem 0.25rem;
-      text-align: center;
-    }
+    header { padding: 1.25rem 1rem 0.25rem; text-align: center; }
     header h1 { margin: 0 0 0.25rem; font-size: 1.6rem; }
     header p  { margin: 0; color: #555; font-size: 0.95rem; }
-    main {
-      max-width: 1100px;
-      margin: 1rem auto;
-      padding: 0 1rem;
-    }
-    .cari {
-      display: flex;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-      margin-bottom: 0.75rem;
-    }
+    main { max-width: 1200px; margin: 1rem auto; padding: 0 1rem; }
+    .cari { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
     .cari input {
-      flex: 1 1 250px;
-      padding: 0.6rem 0.8rem;
-      font-size: 1rem;
-      border: 1px solid #ccc;
-      border-radius: 8px;
+      flex: 1 1 250px; padding: 0.6rem 0.8rem; font-size: 1rem;
+      border: 1px solid #ccc; border-radius: 8px;
     }
     button {
-      padding: 0.6rem 0.9rem;
-      font-size: 1rem;
-      border-radius: 8px;
-      border: 1px solid #ccc;
-      background: #fff;
-      cursor: pointer;
+      padding: 0.55rem 0.85rem; font-size: 0.95rem; border-radius: 8px;
+      border: 1px solid #ccc; background: #fff; cursor: pointer;
     }
-    button.utama {
-      background: #1a73e8;
-      color: #fff;
-      border-color: #1a73e8;
-    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.utama { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+    button.hijau { background: #2e7d32; color: #fff; border-color: #2e7d32; }
     button.bahaya { color: #c62828; border-color: #e0a0a0; }
-    .tata {
-      display: grid;
-      grid-template-columns: 1fr 280px;
-      gap: 1rem;
-    }
-    @media (max-width: 800px) {
-      .tata { grid-template-columns: 1fr; }
-    }
+    button.aktif { background: #fff3cd; border-color: #e0b000; }
+    .tata { display: grid; grid-template-columns: 1fr 340px; gap: 1rem; }
+    @media (max-width: 860px) { .tata { grid-template-columns: 1fr; } }
     #peta {
-      width: 100%;
-      height: 70vh;
-      min-height: 380px;
-      border-radius: 10px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+      width: 100%; height: 75vh; min-height: 400px;
+      border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.15);
     }
-    #peta.mode-tandai { cursor: crosshair; }
+    #peta.mode-tandai, #peta.mode-gambar { cursor: crosshair; }
+    .samping { display: flex; flex-direction: column; gap: 1rem; max-height: 75vh; overflow: auto; }
     .panel {
-      background: #fff;
-      border-radius: 10px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
-      padding: 0.9rem;
-      max-height: 70vh;
-      overflow: auto;
+      background: #fff; border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08); padding: 0.9rem;
     }
     .panel h2 { font-size: 1.05rem; margin: 0 0 0.5rem; }
-    .panel .petunjuk { font-size: 0.85rem; color: #666; margin: 0 0 0.75rem; }
-    .panel .tombol { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
-    .panel .tombol button { font-size: 0.85rem; padding: 0.4rem 0.6rem; }
+    .panel h3 { font-size: 0.92rem; margin: 0.9rem 0 0.35rem; color: #333; }
+    .petunjuk { font-size: 0.83rem; color: #666; margin: 0 0 0.6rem; line-height: 1.35; }
+    .tombol { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+    .tombol button { font-size: 0.83rem; padding: 0.4rem 0.6rem; }
+    .baris-isian { display: flex; align-items: center; gap: 0.5rem; margin: 0.3rem 0; font-size: 0.85rem; }
+    .baris-isian label { flex: 1; }
+    .baris-isian input[type=number] { width: 80px; padding: 0.3rem 0.4rem; border: 1px solid #ccc; border-radius: 6px; font-size: 0.85rem; }
+    .baris-isian select { flex: 1.4; padding: 0.3rem; border: 1px solid #ccc; border-radius: 6px; font-size: 0.83rem; }
+    .dasar { font-size: 0.75rem; color: #8a6d00; background: #fff8e1; border-radius: 6px; padding: 0.35rem 0.5rem; margin: 0.25rem 0 0.4rem; line-height: 1.35; }
     #daftar { list-style: none; margin: 0; padding: 0; }
     #daftar li {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.45rem 0.3rem;
-      border-bottom: 1px solid #eee;
-      cursor: pointer;
-      font-size: 0.9rem;
+      display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.3rem;
+      border-bottom: 1px solid #eee; cursor: pointer; font-size: 0.88rem;
     }
     #daftar li:hover { background: #f5f8ff; }
     #daftar .titik {
-      width: 12px; height: 12px; border-radius: 50%;
-      background: #e53935; border: 2px solid #fff;
-      box-shadow: 0 0 0 1px #e53935; flex: none;
+      width: 12px; height: 12px; border-radius: 50%; background: #e53935;
+      border: 2px solid #fff; box-shadow: 0 0 0 1px #e53935; flex: none;
     }
     #daftar .nama { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #daftar .kosong { color: #888; cursor: default; }
     .popup input {
-      width: 100%;
-      padding: 0.35rem 0.5rem;
-      font-size: 0.9rem;
-      border: 1px solid #ccc;
-      border-radius: 6px;
-      margin: 0.3rem 0;
+      width: 100%; padding: 0.35rem 0.5rem; font-size: 0.9rem;
+      border: 1px solid #ccc; border-radius: 6px; margin: 0.3rem 0;
     }
     .popup .koordinat { font-size: 0.8rem; color: #666; }
     .popup .aksi { display: flex; gap: 0.4rem; margin-top: 0.3rem; }
     .popup .aksi button { font-size: 0.8rem; padding: 0.3rem 0.55rem; }
-    .keterangan { font-size: 0.85rem; color: #666; margin-top: 0.5rem; }
+    #status-gambar {
+      display: none; font-size: 0.85rem; background: #fff3cd; border: 1px solid #e0b000;
+      border-radius: 8px; padding: 0.5rem 0.7rem; margin-bottom: 0.6rem;
+    }
+    #status-gambar .tombol { margin: 0.4rem 0 0; }
+    #ringkasan { font-size: 0.85rem; line-height: 1.5; }
+    #ringkasan table { width: 100%; border-collapse: collapse; }
+    #ringkasan td { padding: 0.15rem 0; border-bottom: 1px dashed #eee; }
+    #ringkasan td:last-child { text-align: right; font-weight: 600; }
+    .peringatan { font-size: 0.8rem; color: #b71c1c; margin-top: 0.4rem; }
+    .info-osm { font-size: 0.8rem; color: #555; margin-top: 0.3rem; }
+    .keterangan { font-size: 0.8rem; color: #666; margin-top: 0.5rem; line-height: 1.4; }
     #pesan { font-size: 0.9rem; color: #c62828; min-height: 1.2em; margin: -0.25rem 0 0.5rem; }
+    .legenda { background: rgba(255,255,255,0.92); padding: 6px 8px; border-radius: 6px; font-size: 12px; line-height: 1.6; }
+    .legenda i { display: inline-block; width: 12px; height: 12px; margin-right: 5px; vertical-align: -2px; border-radius: 2px; }
   </style>
 </head>
 <body>
   <header>
-    <h1>Peta Lokasi</h1>
-    <p>Cari tempat, lalu klik di peta untuk menaruh titik merah</p>
+    <h1>Peta Lokasi &amp; Rencana Tanam Sawit</h1>
+    <p>Tandai titik, atau gambar area kebun untuk mendapat usulan titik tanam kelapa sawit</p>
   </header>
 
   <main>
@@ -126,291 +104,786 @@
     </form>
     <div id="pesan"></div>
 
+    <div id="status-gambar">
+      <span id="teks-status-gambar"></span>
+      <div class="tombol">
+        <button type="button" id="tombol-selesai-gambar" class="hijau">Selesai</button>
+        <button type="button" id="tombol-undo-gambar">Hapus titik terakhir</button>
+        <button type="button" id="tombol-batal-gambar" class="bahaya">Batal</button>
+      </div>
+    </div>
+
     <div class="tata">
       <div id="peta" class="mode-tandai"></div>
 
-      <aside class="panel">
-        <h2>Titik yang ditandai (<span id="jumlah">0</span>)</h2>
-        <p class="petunjuk">Klik di peta untuk menambah titik. Klik titik merah untuk memberi nama atau menghapusnya. Titik tersimpan otomatis di browser ini.</p>
-        <div class="tombol">
-          <button type="button" id="tombol-mode">Mode tandai: ON</button>
-          <button type="button" id="tombol-unduh">Unduh (GeoJSON)</button>
-          <button type="button" id="tombol-hapus-semua" class="bahaya">Hapus semua</button>
-        </div>
-        <ul id="daftar"></ul>
-      </aside>
+      <div class="samping">
+        <!-- ============ RENCANA TANAM SAWIT ============ -->
+        <section class="panel" id="panel-sawit">
+          <h2>🌴 Rencana Tanam Sawit</h2>
+          <p class="petunjuk">Gambar batas area kebun, atur jarak tanam &amp; sempadan, lalu klik <b>Buat titik tanam</b>. Titik hijau = usulan lokasi pokok sawit.</p>
+
+          <h3>1. Area kebun</h3>
+          <div class="tombol">
+            <button type="button" id="tombol-gambar-area">Gambar area</button>
+            <button type="button" id="tombol-hapus-area" class="bahaya">Hapus area</button>
+          </div>
+
+          <h3>2. Jarak tanam (pola segitiga sama sisi)</h3>
+          <div class="baris-isian">
+            <select id="pilih-kerapatan" aria-label="Kerapatan tanam">
+              <option value="9.10,7.70" selected>±143 pohon/ha — 9,10 × 7,70 m</option>
+              <option value="9.20,7.97">±136 pohon/ha — 9,20 × 7,97 m</option>
+              <option value="9.42,8.16">±130 pohon/ha — 9,42 × 8,16 m</option>
+              <option value="9.50,8.23">±128 pohon/ha — 9,50 × 8,23 m</option>
+              <option value="8.77,7.60">±150 pohon/ha — 8,77 × 7,60 m (endemik Ganoderma)</option>
+              <option value="kustom">Kustom…</option>
+            </select>
+          </div>
+          <div class="baris-isian"><label for="jarak-dalam">Jarak dalam barisan (m)</label><input type="number" id="jarak-dalam" value="9.10" step="0.01" min="3"></div>
+          <div class="baris-isian"><label for="jarak-antar">Jarak antar barisan (m)</label><input type="number" id="jarak-antar" value="7.70" step="0.01" min="3"></div>
+          <div class="baris-isian"><label for="arah-barisan">Arah barisan (° dari utara; 0 = Utara–Selatan)</label><input type="number" id="arah-barisan" value="0" step="1" min="0" max="179"></div>
+          <div class="dasar">Dasar: Permentan No. 131/Permentan/OT.140/12/2013, Lampiran Bag. II.E.1 &amp; Tabel 14 — pola segitiga sama sisi, barisan umumnya Utara–Selatan; daerah endemik Ganoderma dianjurkan 148–150 pohon/ha. [PERLU VERIFIKASI status berlaku]</div>
+
+          <h3>3. Jarak aman &amp; sempadan</h3>
+          <div class="baris-isian"><label for="jarak-tepi">Jarak dari batas area (m)</label><input type="number" id="jarak-tepi" value="4.5" step="0.5" min="0"></div>
+          <div class="dasar">Asumsi, bukan angka dari peraturan (default = ½ jarak tanam). Sesuaikan dengan kebutuhan jalan/parit batas.</div>
+
+          <div class="baris-isian"><label for="sempadan-besar">Sempadan sungai besar (m)</label><input type="number" id="sempadan-besar" value="100" step="5" min="0"></div>
+          <div class="baris-isian"><label for="sempadan-kecil">Sempadan sungai kecil (m)</label><input type="number" id="sempadan-kecil" value="50" step="5" min="0"></div>
+          <div class="dasar">Dasar: Permen PUPR No. 28/PRT/M/2015 Pasal 6 ayat (2)–(3) — sungai tidak bertanggul di luar kawasan perkotaan: sungai besar (DAS &gt; 500 km²) min. 100 m, sungai kecil (DAS ≤ 500 km²) min. 50 m dari tepi palung. Sempadan yang ditetapkan pemerintah daerah setempat bisa berbeda. [PERLU VERIFIKASI]</div>
+
+          <div class="tombol">
+            <button type="button" id="tombol-gambar-sungai-besar">Gambar sungai besar</button>
+            <button type="button" id="tombol-gambar-sungai-kecil">Gambar sungai kecil</button>
+          </div>
+          <div class="baris-isian"><label><input type="checkbox" id="pakai-osm" checked> Ambil sungai &amp; jalan otomatis dari OpenStreetMap</label></div>
+          <div class="baris-isian"><label for="jarak-jalan">Jarak dari as jalan yang sudah ada (m)</label><input type="number" id="jarak-jalan" value="5" step="0.5" min="0"></div>
+          <div class="dasar">Jarak dari jalan: asumsi, bukan angka dari peraturan. Sebagai pembanding, Permentan 131/2013 menyebut lebar jalan utama 6 m dan jalan produksi 5 m.</div>
+
+          <h3>4. Zona dikecualikan</h3>
+          <p class="petunjuk">Gambar area yang tidak boleh/tidak ingin ditanami: rumah, kuburan, jurang, rawa, gambut &gt; 3 m, kawasan lindung, dsb.</p>
+          <div class="tombol">
+            <button type="button" id="tombol-gambar-zona">Gambar zona larangan</button>
+            <button type="button" id="tombol-hapus-batasan" class="bahaya">Hapus sungai &amp; zona</button>
+          </div>
+
+          <h3>5. Hasil</h3>
+          <div class="tombol">
+            <button type="button" id="tombol-buat" class="hijau">Buat titik tanam</button>
+            <button type="button" id="tombol-unduh-tanam">Unduh (GeoJSON)</button>
+            <button type="button" id="tombol-hapus-tanam" class="bahaya">Hapus titik tanam</button>
+          </div>
+          <div id="ringkasan"><span class="petunjuk">Belum ada titik tanam.</span></div>
+        </section>
+
+        <!-- ============ TITIK MERAH ============ -->
+        <section class="panel">
+          <h2>📍 Titik yang ditandai (<span id="jumlah">0</span>)</h2>
+          <p class="petunjuk">Klik di peta untuk menambah titik merah. Klik titiknya untuk memberi nama atau menghapus. Tersimpan otomatis di browser ini.</p>
+          <div class="tombol">
+            <button type="button" id="tombol-mode">Mode tandai: ON</button>
+            <button type="button" id="tombol-unduh">Unduh (GeoJSON)</button>
+            <button type="button" id="tombol-hapus-semua" class="bahaya">Hapus semua</button>
+          </div>
+          <ul id="daftar"></ul>
+        </section>
+      </div>
     </div>
 
-    <p class="keterangan">Citra satelit &amp; label: Esri · Peta biasa &amp; pencarian: OpenStreetMap</p>
+    <p class="keterangan">
+      Citra satelit &amp; label: Esri · Peta biasa, pencarian, sungai &amp; jalan otomatis: © kontributor OpenStreetMap.<br>
+      Usulan titik tanam ini alat bantu perencanaan, bukan pengganti survei lapangan. Belum memperhitungkan kemiringan lereng, ketebalan gambut, status kawasan (APL/kawasan hutan), dan sempadan yang ditetapkan pemerintah daerah.
+    </p>
   </main>
 
   <script>
-    // ---------- Peta & lapisan ----------
-    const AWAL = [-6.5547, 106.7256]; // IPB Dramaga
-    const peta = L.map("peta").setView(AWAL, 16);
+  // =====================================================================
+  //  PETA DASAR
+  // =====================================================================
+  const AWAL = [-6.5547, 106.7256]; // IPB Dramaga
+  const peta = L.map("peta").setView(AWAL, 16);
+  const kanvas = L.canvas({ padding: 0.5 });
 
-    const satelit = L.tileLayer(
-      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-      { maxZoom: 19, attribution: "Citra &copy; Esri, Maxar, Earthstar Geographics" }
-    );
-    const label = L.tileLayer(
-      "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
-      { maxZoom: 19, attribution: "Label &copy; Esri" }
-    );
-    const petaBiasa = L.tileLayer(
-      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      { maxZoom: 19, attribution: "&copy; kontributor OpenStreetMap" }
-    );
+  const satelit = L.tileLayer(
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    { maxZoom: 19, attribution: "Citra &copy; Esri, Maxar, Earthstar Geographics" }
+  );
+  const label = L.tileLayer(
+    "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+    { maxZoom: 19, attribution: "Label &copy; Esri" }
+  );
+  const petaBiasa = L.tileLayer(
+    "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    { maxZoom: 19, attribution: "&copy; kontributor OpenStreetMap" }
+  );
+  satelit.addTo(peta);
+  L.control.layers(
+    { "Satelit": satelit, "Peta biasa": petaBiasa },
+    { "Label nama tempat": label },
+    { collapsed: true }
+  ).addTo(peta);
+  L.control.scale({ imperial: false }).addTo(peta);
 
-    satelit.addTo(peta);
-    L.control.layers(
-      { "Satelit": satelit, "Peta biasa": petaBiasa },
-      { "Label nama tempat": label },
-      { collapsed: false }
-    ).addTo(peta);
-    L.control.scale({ imperial: false }).addTo(peta);
+  const legenda = L.control({ position: "bottomleft" });
+  legenda.onAdd = function () {
+    const d = L.DomUtil.create("div", "legenda");
+    d.innerHTML =
+      '<i style="background:#2e7d32"></i>Titik tanam sawit<br>' +
+      '<i style="background:rgba(255,193,7,.35);border:2px solid #ffc107"></i>Area kebun<br>' +
+      '<i style="background:rgba(33,150,243,.35)"></i>Sempadan sungai<br>' +
+      '<i style="background:rgba(244,67,54,.35)"></i>Zona larangan<br>' +
+      '<i style="background:#ff7043"></i>Jalan (OSM)<br>' +
+      '<i style="background:#e53935;border-radius:50%"></i>Titik tanda';
+    return d;
+  };
+  legenda.addTo(peta);
 
-    // ---------- Titik merah ----------
-    const KUNCI = "peta-titik-merah";
-    let titik = [];           // { id, lat, lng, nama }
-    const penanda = {};       // id -> L.circleMarker
-    let modeTandai = true;
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  }
+  function fmt(n, d = 0) {
+    return Number(n).toLocaleString("id-ID", { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+  function bacaLS(k, def) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? def : v; } catch (e) { return def; } }
+  function tulisLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-    const gayaTitik = {
-      radius: 8,
-      color: "#ffffff",
-      weight: 2,
-      fillColor: "#e53935",
-      fillOpacity: 1
+  // =====================================================================
+  //  TITIK MERAH (penanda bebas)
+  // =====================================================================
+  const KUNCI = "peta-titik-merah";
+  let titik = [];
+  const penanda = {};
+  let modeTandai = true;
+  const gayaTitik = { radius: 8, color: "#ffffff", weight: 2, fillColor: "#e53935", fillOpacity: 1 };
+
+  function simpan() { tulisLS(KUNCI, titik); }
+  function muat() { const d = bacaLS(KUNCI, []); return Array.isArray(d) ? d : []; }
+
+  function isiPopup(t) {
+    return `
+      <div class="popup">
+        <strong>Titik</strong>
+        <input type="text" value="${escapeHtml(t.nama)}" placeholder="Nama titik" data-id="${t.id}" class="input-nama">
+        <div class="koordinat">${t.lat.toFixed(6)}, ${t.lng.toFixed(6)}</div>
+        <div class="aksi">
+          <button type="button" class="simpan-nama" data-id="${t.id}">Simpan</button>
+          <button type="button" class="hapus-titik bahaya" data-id="${t.id}">Hapus</button>
+        </div>
+      </div>`;
+  }
+  function gambarTitik(t) {
+    const m = L.circleMarker([t.lat, t.lng], gayaTitik)
+      .bindPopup(isiPopup(t))
+      .bindTooltip(t.nama, { direction: "top", offset: [0, -8] })
+      .addTo(peta);
+    penanda[t.id] = m;
+  }
+  function tambahTitik(lat, lng, nama) {
+    const t = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      lat, lng, nama: nama || "Titik " + (titik.length + 1)
     };
+    titik.push(t); gambarTitik(t); simpan(); perbaruiDaftar();
+    return t;
+  }
+  function hapusTitik(id) {
+    titik = titik.filter(t => t.id !== id);
+    if (penanda[id]) { peta.removeLayer(penanda[id]); delete penanda[id]; }
+    simpan(); perbaruiDaftar();
+  }
+  function ubahNama(id, nama) {
+    const t = titik.find(x => x.id === id);
+    if (!t) return;
+    t.nama = nama.trim() || t.nama;
+    penanda[id].setPopupContent(isiPopup(t));
+    penanda[id].setTooltipContent(t.nama);
+    simpan(); perbaruiDaftar();
+  }
+  function perbaruiDaftar() {
+    const ul = document.getElementById("daftar");
+    document.getElementById("jumlah").textContent = titik.length;
+    if (!titik.length) { ul.innerHTML = '<li class="kosong">Belum ada titik.</li>'; return; }
+    ul.innerHTML = titik.map(t =>
+      `<li data-id="${t.id}"><span class="titik"></span><span class="nama">${escapeHtml(t.nama)}</span></li>`
+    ).join("");
+  }
 
-    function simpan() {
-      try { localStorage.setItem(KUNCI, JSON.stringify(titik)); } catch (e) {}
-    }
-    function muat() {
-      try {
-        const data = JSON.parse(localStorage.getItem(KUNCI) || "[]");
-        if (Array.isArray(data)) return data;
-      } catch (e) {}
-      return [];
-    }
-
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-    }
-
-    function isiPopup(t) {
-      return `
-        <div class="popup">
-          <strong>Titik</strong>
-          <input type="text" value="${escapeHtml(t.nama)}" placeholder="Nama titik" data-id="${t.id}" class="input-nama">
-          <div class="koordinat">${t.lat.toFixed(6)}, ${t.lng.toFixed(6)}</div>
-          <div class="aksi">
-            <button type="button" class="simpan-nama" data-id="${t.id}">Simpan</button>
-            <button type="button" class="hapus-titik bahaya" data-id="${t.id}">Hapus</button>
-          </div>
-        </div>`;
-    }
-
-    function gambarTitik(t) {
-      const m = L.circleMarker([t.lat, t.lng], gayaTitik)
-        .bindPopup(isiPopup(t))
-        .bindTooltip(t.nama, { direction: "top", offset: [0, -8] })
-        .addTo(peta);
-      penanda[t.id] = m;
-    }
-
-    function tambahTitik(lat, lng, nama) {
-      const t = {
-        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-        lat, lng,
-        nama: nama || "Titik " + (titik.length + 1)
-      };
-      titik.push(t);
-      gambarTitik(t);
-      simpan();
-      perbaruiDaftar();
-      return t;
-    }
-
-    function hapusTitik(id) {
-      titik = titik.filter(t => t.id !== id);
-      if (penanda[id]) { peta.removeLayer(penanda[id]); delete penanda[id]; }
-      simpan();
-      perbaruiDaftar();
-    }
-
-    function ubahNama(id, nama) {
-      const t = titik.find(x => x.id === id);
-      if (!t) return;
-      t.nama = nama.trim() || t.nama;
-      const m = penanda[id];
-      m.setPopupContent(isiPopup(t));
-      m.setTooltipContent(t.nama);
-      simpan();
-      perbaruiDaftar();
-    }
-
-    function perbaruiDaftar() {
-      const ul = document.getElementById("daftar");
-      document.getElementById("jumlah").textContent = titik.length;
-      if (!titik.length) {
-        ul.innerHTML = '<li class="kosong">Belum ada titik.</li>';
-        return;
-      }
-      ul.innerHTML = titik.map(t =>
-        `<li data-id="${t.id}"><span class="titik"></span><span class="nama">${escapeHtml(t.nama)}</span></li>`
-      ).join("");
-    }
-
-    // Klik peta → tambah titik
-    peta.on("click", function (e) {
-      if (!modeTandai) return;
-      const asal = e.originalEvent && e.originalEvent.target;
-      if (asal && asal.closest && asal.closest(".leaflet-popup, .leaflet-control")) return;
-      const t = tambahTitik(e.latlng.lat, e.latlng.lng);
-      penanda[t.id].openPopup();
-    });
-
-    // Tombol di dalam popup
-    peta.on("popupopen", function (e) {
-      const el = e.popup.getElement();
-      L.DomEvent.disableClickPropagation(el);
-      const input = el.querySelector(".input-nama");
-      if (input) {
-        input.select();
-        input.addEventListener("keydown", ev => {
-          if (ev.key === "Enter") {
-            ev.preventDefault();
-            const id = input.dataset.id, nama = input.value;
-            setTimeout(() => { ubahNama(id, nama); peta.closePopup(); }, 0);
-          }
-        });
-      }
-      // Perubahan dijalankan setelah event klik selesai, supaya klik tombol
-      // tidak ikut terbaca sebagai klik di peta (yang menambah titik baru).
-      el.querySelector(".simpan-nama")?.addEventListener("click", ev => {
-        L.DomEvent.stop(ev);
-        const id = ev.currentTarget.dataset.id, nama = input.value;
-        setTimeout(() => { ubahNama(id, nama); peta.closePopup(); }, 0);
-      });
-      el.querySelector(".hapus-titik")?.addEventListener("click", ev => {
-        L.DomEvent.stop(ev);
-        const id = ev.currentTarget.dataset.id;
-        setTimeout(() => hapusTitik(id), 0);
-      });
-    });
-
-    // Klik daftar → terbang ke titik
-    document.getElementById("daftar").addEventListener("click", function (e) {
-      const li = e.target.closest("li[data-id]");
-      if (!li) return;
-      const m = penanda[li.dataset.id];
-      if (m) { peta.flyTo(m.getLatLng(), Math.max(peta.getZoom(), 17)); m.openPopup(); }
-    });
-
-    // Mode tandai on/off
-    document.getElementById("tombol-mode").addEventListener("click", function () {
-      modeTandai = !modeTandai;
-      this.textContent = "Mode tandai: " + (modeTandai ? "ON" : "OFF");
-      document.getElementById("peta").classList.toggle("mode-tandai", modeTandai);
-    });
-
-    // Hapus semua
-    document.getElementById("tombol-hapus-semua").addEventListener("click", function () {
-      if (!titik.length) return;
-      if (!confirm("Hapus semua " + titik.length + " titik?")) return;
-      Object.values(penanda).forEach(m => peta.removeLayer(m));
-      for (const k in penanda) delete penanda[k];
-      titik = [];
-      simpan();
-      perbaruiDaftar();
-    });
-
-    // Unduh GeoJSON
-    document.getElementById("tombol-unduh").addEventListener("click", function () {
-      const geojson = {
-        type: "FeatureCollection",
-        features: titik.map(t => ({
-          type: "Feature",
-          properties: { nama: t.nama },
-          geometry: { type: "Point", coordinates: [t.lng, t.lat] }
-        }))
-      };
-      const blob = new Blob([JSON.stringify(geojson, null, 2)], { type: "application/geo+json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "titik-peta.geojson";
-      a.click();
-      URL.revokeObjectURL(a.href);
-    });
-
-    // ---------- Pencarian ----------
-    const pesan = document.getElementById("pesan");
-    let penandaCari = null;
-
-    document.getElementById("form-cari").addEventListener("submit", async function (e) {
-      e.preventDefault();
-      const kata = document.getElementById("input-cari").value.trim();
-      if (!kata) return;
-      pesan.textContent = "";
-
-      // Kalau yang diketik koordinat "lat, lng", langsung pakai
-      const k = kata.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/);
-      if (k) {
-        tampilkanHasil(parseFloat(k[1]), parseFloat(k[2]), kata, false, "Titik " + (titik.length + 1));
-        return;
-      }
-
-      try {
-        const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=id&q=" + encodeURIComponent(kata);
-        const res = await fetch(url, { headers: { "Accept": "application/json" } });
-        const data = await res.json();
-        if (!data.length) { pesan.textContent = "Tempat tidak ditemukan. Coba tambahkan nama kota."; return; }
-        const h = data[0];
-        if (h.boundingbox) {
-          const b = h.boundingbox.map(Number);
-          peta.flyToBounds([[b[0], b[2]], [b[1], b[3]]], { maxZoom: 17 });
+  peta.on("popupopen", function (e) {
+    const el = e.popup.getElement();
+    L.DomEvent.disableClickPropagation(el);
+    const input = el.querySelector(".input-nama");
+    if (input) {
+      input.select();
+      input.addEventListener("keydown", ev => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          const id = input.dataset.id, nama = input.value;
+          setTimeout(() => { ubahNama(id, nama); peta.closePopup(); }, 0);
         }
-        tampilkanHasil(parseFloat(h.lat), parseFloat(h.lon), h.display_name, !!h.boundingbox);
-      } catch (err) {
-        pesan.textContent = "Pencarian gagal. Periksa koneksi internet lalu coba lagi.";
+      });
+    }
+    // Aksi dijalankan setelah event klik selesai, supaya klik tombol
+    // tidak ikut terbaca sebagai klik di peta.
+    el.querySelector(".simpan-nama")?.addEventListener("click", ev => {
+      L.DomEvent.stop(ev);
+      const id = ev.currentTarget.dataset.id, nama = input.value;
+      setTimeout(() => { ubahNama(id, nama); peta.closePopup(); }, 0);
+    });
+    el.querySelector(".hapus-titik")?.addEventListener("click", ev => {
+      L.DomEvent.stop(ev);
+      const id = ev.currentTarget.dataset.id;
+      setTimeout(() => hapusTitik(id), 0);
+    });
+  });
+
+  document.getElementById("daftar").addEventListener("click", function (e) {
+    const li = e.target.closest("li[data-id]");
+    if (!li) return;
+    const m = penanda[li.dataset.id];
+    if (m) { peta.flyTo(m.getLatLng(), Math.max(peta.getZoom(), 17)); m.openPopup(); }
+  });
+
+  function aturKursor() {
+    const el = document.getElementById("peta");
+    el.classList.toggle("mode-tandai", modeTandai && !gambar.jenis);
+    el.classList.toggle("mode-gambar", !!gambar.jenis);
+  }
+  document.getElementById("tombol-mode").addEventListener("click", function () {
+    modeTandai = !modeTandai;
+    this.textContent = "Mode tandai: " + (modeTandai ? "ON" : "OFF");
+    aturKursor();
+  });
+  document.getElementById("tombol-hapus-semua").addEventListener("click", function () {
+    if (!titik.length) return;
+    if (!confirm("Hapus semua " + titik.length + " titik merah?")) return;
+    Object.values(penanda).forEach(m => peta.removeLayer(m));
+    for (const k in penanda) delete penanda[k];
+    titik = []; simpan(); perbaruiDaftar();
+  });
+  function unduhGeoJSON(geojson, namaFile) {
+    const blob = new Blob([JSON.stringify(geojson, null, 2)], { type: "application/geo+json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = namaFile;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  document.getElementById("tombol-unduh").addEventListener("click", function () {
+    unduhGeoJSON({
+      type: "FeatureCollection",
+      features: titik.map(t => ({
+        type: "Feature", properties: { nama: t.nama },
+        geometry: { type: "Point", coordinates: [t.lng, t.lat] }
+      }))
+    }, "titik-peta.geojson");
+  });
+
+  // =====================================================================
+  //  PENCARIAN
+  // =====================================================================
+  const pesan = document.getElementById("pesan");
+  let penandaCari = null;
+
+  document.getElementById("form-cari").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const kata = document.getElementById("input-cari").value.trim();
+    if (!kata) return;
+    pesan.textContent = "";
+    const k = kata.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (k) { tampilkanHasil(parseFloat(k[1]), parseFloat(k[2]), kata, false, "Titik " + (titik.length + 1)); return; }
+    try {
+      const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=id&q=" + encodeURIComponent(kata);
+      const res = await fetch(url, { headers: { "Accept": "application/json" } });
+      const data = await res.json();
+      if (!data.length) { pesan.textContent = "Tempat tidak ditemukan. Coba tambahkan nama kota."; return; }
+      const h = data[0];
+      if (h.boundingbox) {
+        const b = h.boundingbox.map(Number);
+        peta.flyToBounds([[b[0], b[2]], [b[1], b[3]]], { maxZoom: 17 });
+      }
+      tampilkanHasil(parseFloat(h.lat), parseFloat(h.lon), h.display_name, !!h.boundingbox);
+    } catch (err) {
+      pesan.textContent = "Pencarian gagal. Periksa koneksi internet lalu coba lagi.";
+    }
+  });
+
+  function tampilkanHasil(lat, lng, judul, sudahTerbang, namaTitik) {
+    if (!sudahTerbang) peta.flyTo([lat, lng], 17);
+    if (penandaCari) peta.removeLayer(penandaCari);
+    penandaCari = L.marker([lat, lng]).addTo(peta)
+      .bindPopup(`<div class="popup"><strong>Hasil pencarian</strong><div class="koordinat">${escapeHtml(judul)}</div>
+        <div class="aksi"><button type="button" id="tandai-hasil">Tandai titik merah di sini</button></div></div>`)
+      .openPopup();
+    penandaCari.on("popupopen", pasang);
+    pasang();
+    function pasang() {
+      setTimeout(() => {
+        const b = document.getElementById("tandai-hasil");
+        if (!b) return;
+        b.onclick = (ev) => { L.DomEvent.stop(ev); setTimeout(tandai, 0); };
+      }, 0);
+    }
+    function tandai() {
+      const nama = namaTitik || judul.split(",")[0];
+      peta.removeLayer(penandaCari); penandaCari = null;
+      const t = tambahTitik(lat, lng, nama);
+      penanda[t.id].openPopup();
+    }
+  }
+
+  // =====================================================================
+  //  ALAT GAMBAR (area kebun, sungai, zona larangan)
+  // =====================================================================
+  const KUNCI_RENCANA = "peta-rencana-sawit";
+  const rencana = Object.assign(
+    { area: null, sungai: [], zona: [] },  // area: [[lat,lng],...]; sungai: [{kelas, garis}]; zona: [[[lat,lng],...]]
+    bacaLS(KUNCI_RENCANA, {})
+  );
+  function simpanRencana() { tulisLS(KUNCI_RENCANA, rencana); }
+
+  const lapisArea = L.layerGroup().addTo(peta);
+  const lapisBatasan = L.layerGroup().addTo(peta);
+  const lapisOsm = L.layerGroup().addTo(peta);
+  const lapisTanam = L.layerGroup().addTo(peta);
+
+  const gambar = { jenis: null, titik: [], garis: null, simpul: null };
+  const NAMA_GAMBAR = {
+    area: "area kebun",
+    "sungai-besar": "sungai besar",
+    "sungai-kecil": "sungai kecil",
+    zona: "zona larangan"
+  };
+  const statusGambar = document.getElementById("status-gambar");
+
+  function mulaiGambar(jenis) {
+    batalGambar();
+    gambar.jenis = jenis;
+    gambar.titik = [];
+    const poligon = (jenis === "area" || jenis === "zona");
+    gambar.garis = poligon
+      ? L.polygon([], { color: jenis === "area" ? "#ffc107" : "#f44336", weight: 2, dashArray: "5,5", fillOpacity: 0.15, interactive: false }).addTo(peta)
+      : L.polyline([], { color: "#2196f3", weight: 3, dashArray: "5,5", interactive: false }).addTo(peta);
+    gambar.simpul = L.layerGroup().addTo(peta);
+    perbaruiStatusGambar();
+    statusGambar.style.display = "block";
+    aturKursor();
+    tandaiTombolAktif();
+  }
+  function perbaruiStatusGambar() {
+    const poligon = (gambar.jenis === "area" || gambar.jenis === "zona");
+    const min = poligon ? 3 : 2;
+    document.getElementById("teks-status-gambar").innerHTML =
+      `Menggambar <b>${NAMA_GAMBAR[gambar.jenis]}</b>: klik di peta untuk menambah sudut (${gambar.titik.length} titik). ` +
+      (poligon ? "Ikuti batas lahan berurutan keliling. " : "Klik berurutan di sepanjang alur sungai. ") +
+      `Minimal ${min} titik, lalu klik <b>Selesai</b>.`;
+    document.getElementById("tombol-selesai-gambar").disabled = gambar.titik.length < min;
+  }
+  function tambahSimpul(latlng) {
+    gambar.titik.push([latlng.lat, latlng.lng]);
+    gambar.garis.setLatLngs(gambar.titik);
+    L.circleMarker(latlng, { radius: 4, color: "#fff", weight: 1, fillColor: "#333", fillOpacity: 1, interactive: false }).addTo(gambar.simpul);
+    perbaruiStatusGambar();
+  }
+  function bersihkanGambar() {
+    if (gambar.garis) peta.removeLayer(gambar.garis);
+    if (gambar.simpul) peta.removeLayer(gambar.simpul);
+    gambar.jenis = null; gambar.titik = []; gambar.garis = null; gambar.simpul = null;
+    statusGambar.style.display = "none";
+    aturKursor();
+    tandaiTombolAktif();
+  }
+  function batalGambar() { if (gambar.jenis) bersihkanGambar(); }
+  function selesaiGambar() {
+    const jenis = gambar.jenis, pts = gambar.titik.slice();
+    bersihkanGambar();
+    if (jenis === "area") {
+      rencana.area = pts;
+      hapusTanam();
+      peta.fitBounds(L.latLngBounds(pts), { padding: [30, 30] });
+    } else if (jenis === "zona") {
+      rencana.zona.push(pts);
+    } else if (jenis === "sungai-besar" || jenis === "sungai-kecil") {
+      rencana.sungai.push({ kelas: jenis === "sungai-besar" ? "besar" : "kecil", garis: pts });
+    }
+    simpanRencana();
+    gambarRencana();
+  }
+  function tandaiTombolAktif() {
+    const map = {
+      area: "tombol-gambar-area", zona: "tombol-gambar-zona",
+      "sungai-besar": "tombol-gambar-sungai-besar", "sungai-kecil": "tombol-gambar-sungai-kecil"
+    };
+    Object.entries(map).forEach(([j, id]) =>
+      document.getElementById(id).classList.toggle("aktif", gambar.jenis === j));
+  }
+
+  document.getElementById("tombol-selesai-gambar").addEventListener("click", selesaiGambar);
+  document.getElementById("tombol-batal-gambar").addEventListener("click", batalGambar);
+  document.getElementById("tombol-undo-gambar").addEventListener("click", function () {
+    if (!gambar.titik.length) return;
+    gambar.titik.pop();
+    gambar.garis.setLatLngs(gambar.titik);
+    const ls = gambar.simpul.getLayers();
+    if (ls.length) gambar.simpul.removeLayer(ls[ls.length - 1]);
+    perbaruiStatusGambar();
+  });
+  document.getElementById("tombol-gambar-area").addEventListener("click", () => mulaiGambar("area"));
+  document.getElementById("tombol-gambar-zona").addEventListener("click", () => mulaiGambar("zona"));
+  document.getElementById("tombol-gambar-sungai-besar").addEventListener("click", () => mulaiGambar("sungai-besar"));
+  document.getElementById("tombol-gambar-sungai-kecil").addEventListener("click", () => mulaiGambar("sungai-kecil"));
+
+  document.getElementById("tombol-hapus-area").addEventListener("click", function () {
+    if (!rencana.area) return;
+    if (!confirm("Hapus batas area kebun dan titik tanamnya?")) return;
+    rencana.area = null; simpanRencana(); hapusTanam(); gambarRencana();
+  });
+  document.getElementById("tombol-hapus-batasan").addEventListener("click", function () {
+    if (!rencana.sungai.length && !rencana.zona.length) return;
+    if (!confirm("Hapus semua sungai dan zona larangan yang kamu gambar?")) return;
+    rencana.sungai = []; rencana.zona = []; simpanRencana(); gambarRencana();
+  });
+
+  // ---- Klik peta: menggambar, atau menaruh titik merah ----
+  peta.on("click", function (e) {
+    const asal = e.originalEvent && e.originalEvent.target;
+    if (asal && asal.closest && asal.closest(".leaflet-popup, .leaflet-control")) return;
+    if (gambar.jenis) { tambahSimpul(e.latlng); return; }
+    if (!modeTandai) return;
+    const t = tambahTitik(e.latlng.lat, e.latlng.lng);
+    penanda[t.id].openPopup();
+  });
+
+  // ---- Gambar ulang rencana di peta ----
+  function bufferGaris(garis, meter) {
+    if (!window.turf || meter <= 0) return null;
+    try {
+      const ls = turf.lineString(garis.map(p => [p[1], p[0]]));
+      return turf.buffer(ls, meter / 1000, { units: "kilometers", steps: 6 });
+    } catch (e) { return null; }
+  }
+  function gambarRencana() {
+    lapisArea.clearLayers();
+    lapisBatasan.clearLayers();
+    if (rencana.area) {
+      L.polygon(rencana.area, { color: "#ffc107", weight: 3, fillOpacity: 0.08, interactive: false }).addTo(lapisArea);
+    }
+    const sBesar = +document.getElementById("sempadan-besar").value || 0;
+    const sKecil = +document.getElementById("sempadan-kecil").value || 0;
+    rencana.sungai.forEach(s => {
+      const lebar = s.kelas === "besar" ? sBesar : sKecil;
+      const buf = bufferGaris(s.garis, lebar);
+      if (buf) L.geoJSON(buf, { style: { color: "#2196f3", weight: 1, fillOpacity: 0.25 }, interactive: false }).addTo(lapisBatasan);
+      L.polyline(s.garis, { color: "#0d47a1", weight: 3 })
+        .bindTooltip("Sungai " + s.kelas + " (sempadan " + lebar + " m)").addTo(lapisBatasan);
+    });
+    rencana.zona.forEach(z => {
+      L.polygon(z, { color: "#f44336", weight: 2, fillOpacity: 0.3 }).bindTooltip("Zona larangan").addTo(lapisBatasan);
+    });
+  }
+  ["sempadan-besar", "sempadan-kecil"].forEach(id =>
+    document.getElementById(id).addEventListener("change", gambarRencana));
+
+  // =====================================================================
+  //  GEOMETRI (proyeksi lokal dalam meter)
+  // =====================================================================
+  function buatProyeksi(lat0, lng0) {
+    const kx = 111320 * Math.cos(lat0 * Math.PI / 180);
+    const ky = 110574;
+    return {
+      ke: (lat, lng) => [(lng - lng0) * kx, (lat - lat0) * ky],
+      balik: (x, y) => [lat0 + y / ky, lng0 + x / kx]
+    };
+  }
+  function dalamPoligon(x, y, pol) {
+    let dalam = false;
+    for (let i = 0, j = pol.length - 1; i < pol.length; j = i++) {
+      const xi = pol[i][0], yi = pol[i][1], xj = pol[j][0], yj = pol[j][1];
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) dalam = !dalam;
+    }
+    return dalam;
+  }
+  function jarakKeSegmen(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay;
+    const l2 = dx * dx + dy * dy;
+    let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const qx = ax + t * dx - px, qy = ay + t * dy - py;
+    return Math.sqrt(qx * qx + qy * qy);
+  }
+  // Ubah garis jadi daftar segmen beserta jarak aman & kotak pembatasnya
+  function keSegmen(garisXY, jarak, tutup) {
+    const seg = [];
+    const n = garisXY.length;
+    const batas = tutup ? n : n - 1;
+    for (let i = 0; i < batas; i++) {
+      const a = garisXY[i], b = garisXY[(i + 1) % n];
+      seg.push({
+        ax: a[0], ay: a[1], bx: b[0], by: b[1], d: jarak,
+        minx: Math.min(a[0], b[0]) - jarak, maxx: Math.max(a[0], b[0]) + jarak,
+        miny: Math.min(a[1], b[1]) - jarak, maxy: Math.max(a[1], b[1]) + jarak
+      });
+    }
+    return seg;
+  }
+  function luasPoligon(pol) {
+    let s = 0;
+    for (let i = 0, j = pol.length - 1; i < pol.length; j = i++) s += (pol[j][0] + pol[i][0]) * (pol[j][1] - pol[i][1]);
+    return Math.abs(s / 2);
+  }
+
+  // =====================================================================
+  //  DATA OSM (sungai & jalan) lewat Overpass API
+  // =====================================================================
+  let osmTerakhir = { kunci: null, sungai: [], jalan: [] };
+  async function ambilOSM(bbox) {
+    const kunci = bbox.map(v => v.toFixed(5)).join(",");
+    if (osmTerakhir.kunci === kunci) return osmTerakhir;
+    const [s, w, n, e] = bbox;
+    const q = `[out:json][timeout:25];(` +
+      `way["waterway"~"^(river|stream)$"](${s},${w},${n},${e});` +
+      `way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|track|living_street|road)$"](${s},${w},${n},${e});` +
+      `);out geom;`;
+    const res = await fetch("https://overpass-api.de/api/interpreter", {
+      method: "POST",
+      body: "data=" + encodeURIComponent(q),
+      headers: { "Content-Type": "application/x-www-form-urlencoded" }
+    });
+    if (!res.ok) throw new Error("Overpass " + res.status);
+    const data = await res.json();
+    const sungai = [], jalan = [];
+    (data.elements || []).forEach(el => {
+      if (!el.geometry || el.geometry.length < 2) return;
+      const garis = el.geometry.map(g => [g.lat, g.lon]);
+      if (el.tags && el.tags.waterway) {
+        sungai.push({ kelas: el.tags.waterway === "river" ? "besar" : "kecil", garis, nama: el.tags.name || "" });
+      } else {
+        jalan.push({ garis, nama: (el.tags && el.tags.name) || "", jenis: el.tags && el.tags.highway });
       }
     });
+    osmTerakhir = { kunci, sungai, jalan };
+    return osmTerakhir;
+  }
 
-    function tampilkanHasil(lat, lng, judul, sudahTerbang, namaTitik) {
-      if (!sudahTerbang) peta.flyTo([lat, lng], 17);
-      if (penandaCari) peta.removeLayer(penandaCari);
-      penandaCari = L.marker([lat, lng]).addTo(peta)
-        .bindPopup(`<div class="popup"><strong>Hasil pencarian</strong><div class="koordinat">${escapeHtml(judul)}</div>
-          <div class="aksi"><button type="button" id="tandai-hasil">Tandai titik merah di sini</button></div></div>`)
-        .openPopup();
-      penandaCari.on("popupopen", pasangTombolHasil);
-      pasangTombolHasil();
+  // =====================================================================
+  //  BUAT TITIK TANAM
+  // =====================================================================
+  const pilihKerapatan = document.getElementById("pilih-kerapatan");
+  pilihKerapatan.addEventListener("change", function () {
+    if (this.value === "kustom") return;
+    const [a, b] = this.value.split(",");
+    document.getElementById("jarak-dalam").value = a;
+    document.getElementById("jarak-antar").value = b;
+  });
+  ["jarak-dalam", "jarak-antar"].forEach(id =>
+    document.getElementById(id).addEventListener("input", () => { pilihKerapatan.value = "kustom"; }));
 
-      function pasangTombolHasil() {
-        setTimeout(() => {
-          const b = document.getElementById("tandai-hasil");
-          if (!b) return;
-          b.onclick = (ev) => {
-            L.DomEvent.stop(ev);
-            setTimeout(tandaiHasil, 0);
-          };
-          function tandaiHasil() {
-            const nama = namaTitik || judul.split(",")[0];
-            peta.removeLayer(penandaCari);
-            penandaCari = null;
-            const t = tambahTitik(lat, lng, nama);
-            penanda[t.id].openPopup();
-          }
-        }, 0);
-      }
+  let hasilTanam = null; // { titik: [{lat,lng,baris,pokok}], info }
+  const BATAS_TITIK = 60000;
+
+  function hapusTanam() {
+    lapisTanam.clearLayers();
+    lapisOsm.clearLayers();
+    hasilTanam = null;
+    document.getElementById("ringkasan").innerHTML = '<span class="petunjuk">Belum ada titik tanam.</span>';
+  }
+  document.getElementById("tombol-hapus-tanam").addEventListener("click", hapusTanam);
+
+  document.getElementById("tombol-buat").addEventListener("click", async function () {
+    const ringkasan = document.getElementById("ringkasan");
+    if (!rencana.area || rencana.area.length < 3) {
+      ringkasan.innerHTML = '<div class="peringatan">Gambar dulu batas area kebun (langkah 1).</div>';
+      return;
+    }
+    const dIn = +document.getElementById("jarak-dalam").value;
+    const dRow = +document.getElementById("jarak-antar").value;
+    const arahDerajat = +document.getElementById("arah-barisan").value || 0;
+    const arah = arahDerajat * Math.PI / 180;
+    const tepi = Math.max(0, +document.getElementById("jarak-tepi").value || 0);
+    const sBesar = Math.max(0, +document.getElementById("sempadan-besar").value || 0);
+    const sKecil = Math.max(0, +document.getElementById("sempadan-kecil").value || 0);
+    const jJalan = Math.max(0, +document.getElementById("jarak-jalan").value || 0);
+    const pakaiOsm = document.getElementById("pakai-osm").checked;
+    if (!(dIn >= 3 && dRow >= 3)) {
+      ringkasan.innerHTML = '<div class="peringatan">Jarak tanam minimal 3 m.</div>';
+      return;
     }
 
-    // ---------- Mulai ----------
-    titik = muat();
-    titik.forEach(gambarTitik);
-    perbaruiDaftar();
+    const tombol = this;
+    tombol.disabled = true;
+    ringkasan.innerHTML = '<span class="petunjuk">Menghitung…' + (pakaiOsm ? " (mengambil data sungai &amp; jalan dari OpenStreetMap)" : "") + '</span>';
+    lapisTanam.clearLayers();
+    lapisOsm.clearLayers();
+
+    try {
+      // Pusat proyeksi = rata-rata sudut area
+      const lat0 = rencana.area.reduce((s, p) => s + p[0], 0) / rencana.area.length;
+      const lng0 = rencana.area.reduce((s, p) => s + p[1], 0) / rencana.area.length;
+      const pr = buatProyeksi(lat0, lng0);
+      const areaXY = rencana.area.map(p => pr.ke(p[0], p[1]));
+      const luasM2 = luasPoligon(areaXY);
+      const ha = luasM2 / 10000;
+      if (ha > 5000) {
+        ringkasan.innerHTML = '<div class="peringatan">Area terlalu luas (&gt; 5.000 ha). Bagi menjadi beberapa blok.</div>';
+        return;
+      }
+      if (10000 / (dIn * dRow) * ha > BATAS_TITIK) {
+        ringkasan.innerHTML = `<div class="peringatan">Area ini menghasilkan lebih dari ${fmt(BATAS_TITIK)} titik. Bagi menjadi beberapa blok (mis. 25 ha per blok, sesuai ukuran blok ideal di Permentan 131/2013).</div>`;
+        return;
+      }
+
+      // Batasan: tepi area, sungai, jalan, zona
+      const segBatas = keSegmen(areaXY, tepi, true);
+      const segSungai = [], segJalan = [];
+      rencana.sungai.forEach(s => {
+        segSungai.push(...keSegmen(s.garis.map(p => pr.ke(p[0], p[1])), s.kelas === "besar" ? sBesar : sKecil, false));
+      });
+      const zonaXY = rencana.zona.map(z => z.map(p => pr.ke(p[0], p[1])));
+
+      let infoOsm = "";
+      if (pakaiOsm) {
+        const lats = rencana.area.map(p => p[0]), lngs = rencana.area.map(p => p[1]);
+        const pad = Math.max(sBesar, sKecil, jJalan, 10) + 20;
+        const padLat = pad / 110574, padLng = pad / (111320 * Math.cos(lat0 * Math.PI / 180));
+        const bbox = [Math.min(...lats) - padLat, Math.min(...lngs) - padLng, Math.max(...lats) + padLat, Math.max(...lngs) + padLng];
+        try {
+          const osm = await ambilOSM(bbox);
+          osm.sungai.forEach(s => {
+            const lebar = s.kelas === "besar" ? sBesar : sKecil;
+            segSungai.push(...keSegmen(s.garis.map(p => pr.ke(p[0], p[1])), lebar, false));
+            const buf = bufferGaris(s.garis, lebar);
+            if (buf) L.geoJSON(buf, { style: { color: "#2196f3", weight: 1, fillOpacity: 0.2 }, interactive: false }).addTo(lapisOsm);
+            L.polyline(s.garis, { color: "#1565c0", weight: 2, dashArray: "4,4" })
+              .bindTooltip("OSM: sungai " + s.kelas + (s.nama ? " — " + escapeHtml(s.nama) : "") + " (sempadan " + lebar + " m)")
+              .addTo(lapisOsm);
+          });
+          osm.jalan.forEach(j => {
+            if (jJalan > 0) segJalan.push(...keSegmen(j.garis.map(p => pr.ke(p[0], p[1])), jJalan, false));
+            L.polyline(j.garis, { color: "#ff7043", weight: 2, opacity: 0.8 })
+              .bindTooltip("OSM: jalan " + escapeHtml(j.jenis || "") + (j.nama ? " — " + escapeHtml(j.nama) : ""))
+              .addTo(lapisOsm);
+          });
+          infoOsm = `OpenStreetMap: ${osm.sungai.length} ruas sungai, ${osm.jalan.length} ruas jalan ditemukan di sekitar area.` +
+            (osm.sungai.length === 0 ? " Data sungai OSM di pedesaan sering belum lengkap — gambar sungai secara manual bila ada." : "");
+        } catch (err) {
+          infoOsm = "Gagal mengambil data OpenStreetMap (server sibuk atau tidak ada internet). Titik dibuat tanpa sungai/jalan otomatis. Coba lagi sebentar lagi, atau gambar sungai secara manual.";
+        }
+      }
+      const semuaSeg = segBatas.concat(segSungai, segJalan);
+      const nBatas = segBatas.length, nSungai = segSungai.length;
+
+      // Grid segitiga: u = arah barisan, v = tegak lurus barisan
+      const ux = Math.sin(arah), uy = Math.cos(arah);
+      const vx = Math.cos(arah), vy = -Math.sin(arah);
+      let aMin = Infinity, aMax = -Infinity, bMin = Infinity, bMax = -Infinity;
+      areaXY.forEach(([x, y]) => {
+        const a = x * ux + y * uy, b = x * vx + y * vy;
+        aMin = Math.min(aMin, a); aMax = Math.max(aMax, a);
+        bMin = Math.min(bMin, b); bMax = Math.max(bMax, b);
+      });
+
+      const hasil = [];
+      let tolakSempadan = 0, tolakJalan = 0, tolakZona = 0, tolakTepi = 0;
+      const j0 = Math.floor(bMin / dRow), j1 = Math.ceil(bMax / dRow);
+      let nomorBaris = 0;
+      for (let j = j0; j <= j1; j++) {
+        const b = j * dRow;
+        const geser = (Math.abs(j) % 2) * dIn / 2;   // baris selang-seling digeser ½ jarak → segitiga
+        const i0 = Math.floor((aMin - geser) / dIn), i1 = Math.ceil((aMax - geser) / dIn);
+        let adaDiBaris = false, nomorPokok = 0;
+        for (let i = i0; i <= i1; i++) {
+          const a = i * dIn + geser;
+          const x = a * ux + b * vx, y = a * uy + b * vy;
+          if (!dalamPoligon(x, y, areaXY)) continue;
+          let ditolak = false;
+          for (const z of zonaXY) { if (dalamPoligon(x, y, z)) { ditolak = true; tolakZona++; break; } }
+          if (ditolak) continue;
+          for (let k = 0; k < semuaSeg.length; k++) {
+            const s = semuaSeg[k];
+            if (x < s.minx || x > s.maxx || y < s.miny || y > s.maxy) continue;
+            if (jarakKeSegmen(x, y, s.ax, s.ay, s.bx, s.by) < s.d) {
+              ditolak = true;
+              if (k < nBatas) tolakTepi++;
+              else if (k < nBatas + nSungai) tolakSempadan++;
+              else tolakJalan++;
+              break;
+            }
+          }
+          if (ditolak) continue;
+          if (!adaDiBaris) { adaDiBaris = true; nomorBaris++; }
+          nomorPokok++;
+          const [lat, lng] = pr.balik(x, y);
+          hasil.push({ lat, lng, baris: nomorBaris, pokok: nomorPokok });
+        }
+      }
+
+      // Gambar titik (pakai canvas supaya ringan walau ribuan titik)
+      const gaya = { renderer: kanvas, radius: 3, color: "#ffffff", weight: 0.8, fillColor: "#2e7d32", fillOpacity: 1 };
+      hasil.forEach(t => {
+        L.circleMarker([t.lat, t.lng], gaya)
+          .bindPopup(`<div class="popup"><strong>Pokok sawit</strong><div>Baris ${t.baris}, pokok ke-${t.pokok}</div><div class="koordinat">${t.lat.toFixed(6)}, ${t.lng.toFixed(6)}</div></div>`)
+          .addTo(lapisTanam);
+      });
+
+      const kerapatanTeori = 10000 / (dIn * dRow);
+      hasilTanam = {
+        titik: hasil,
+        info: { luas_ha: +ha.toFixed(4), jarak_dalam_barisan_m: dIn, jarak_antar_barisan_m: dRow, arah_barisan_derajat: arahDerajat,
+                jarak_tepi_m: tepi, sempadan_sungai_besar_m: sBesar, sempadan_sungai_kecil_m: sKecil, jarak_jalan_m: jJalan, jumlah_pokok: hasil.length }
+      };
+      ringkasan.innerHTML = `
+        <table>
+          <tr><td>Luas area digambar</td><td>${fmt(ha, 2)} ha</td></tr>
+          <tr><td>Jumlah titik tanam</td><td>${fmt(hasil.length)} pokok</td></tr>
+          <tr><td>Jumlah baris</td><td>${fmt(nomorBaris)}</td></tr>
+          <tr><td>Kerapatan teoritis</td><td>${fmt(kerapatanTeori, 0)} /ha</td></tr>
+          <tr><td>Kerapatan bersih (titik ÷ luas)</td><td>${fmt(ha ? hasil.length / ha : 0, 0)} /ha</td></tr>
+          <tr><td>Dibuang: dekat batas area</td><td>${fmt(tolakTepi)}</td></tr>
+          <tr><td>Dibuang: sempadan sungai</td><td>${fmt(tolakSempadan)}</td></tr>
+          <tr><td>Dibuang: dekat jalan</td><td>${fmt(tolakJalan)}</td></tr>
+          <tr><td>Dibuang: zona larangan</td><td>${fmt(tolakZona)}</td></tr>
+        </table>
+        ${infoOsm ? `<div class="info-osm">${infoOsm}</div>` : ""}
+        <div class="info-osm">Sempadan dihitung dari garis sungai yang digambar/OSM (garis tengah). Untuk sungai lebar, tambahkan ½ lebar sungai ke angka sempadan agar terukur dari tepi palung.</div>`;
+    } finally {
+      tombol.disabled = false;
+    }
+  });
+
+  document.getElementById("tombol-unduh-tanam").addEventListener("click", function () {
+    if (!hasilTanam || !hasilTanam.titik.length) {
+      document.getElementById("ringkasan").insertAdjacentHTML("beforeend",
+        '<div class="peringatan">Belum ada titik tanam untuk diunduh.</div>');
+      return;
+    }
+    const fitur = hasilTanam.titik.map((t, i) => ({
+      type: "Feature",
+      properties: { jenis: "titik_tanam", no: i + 1, baris: t.baris, pokok: t.pokok },
+      geometry: { type: "Point", coordinates: [+t.lng.toFixed(7), +t.lat.toFixed(7)] }
+    }));
+    fitur.push({
+      type: "Feature",
+      properties: Object.assign({ jenis: "area_kebun" }, hasilTanam.info),
+      geometry: { type: "Polygon", coordinates: [rencana.area.concat([rencana.area[0]]).map(p => [p[1], p[0]])] }
+    });
+    rencana.zona.forEach(z => fitur.push({
+      type: "Feature", properties: { jenis: "zona_larangan" },
+      geometry: { type: "Polygon", coordinates: [z.concat([z[0]]).map(p => [p[1], p[0]])] }
+    }));
+    rencana.sungai.forEach(s => fitur.push({
+      type: "Feature", properties: { jenis: "sungai_" + s.kelas },
+      geometry: { type: "LineString", coordinates: s.garis.map(p => [p[1], p[0]]) }
+    }));
+    unduhGeoJSON({ type: "FeatureCollection", features: fitur }, "rencana-tanam-sawit.geojson");
+  });
+
+  // =====================================================================
+  //  MULAI
+  // =====================================================================
+  titik = muat();
+  titik.forEach(gambarTitik);
+  perbaruiDaftar();
+  gambarRencana();
+  if (rencana.area) peta.fitBounds(L.latLngBounds(rencana.area), { padding: [30, 30] });
   </script>
 </body>
 </html>

@@ -1,34 +1,37 @@
 # Maps
 
-Halaman web peta citra satelit yang bisa dipakai untuk mencari tempat dan menandai titik (titik merah).
+Halaman web peta citra satelit untuk mencari tempat, menandai titik, dan membuat **usulan titik tanam kelapa sawit** sesuai pedoman budidaya.
 
 Buka online: https://palong-url.github.io/Maps/ (setelah GitHub Pages dinyalakan)
 
-## Fitur
+## Rencana Tanam Sawit
 
-- **Cari lokasi**: ketik nama tempat, alamat, atau koordinat (mis. `-6.5547, 106.7256`), lalu tekan **Cari**.
-- **Tandai titik**: klik di peta untuk menaruh titik merah. Klik titiknya untuk memberi nama atau menghapusnya.
-- **Daftar titik**: semua titik muncul di panel samping. Klik salah satunya untuk langsung menuju ke sana.
-- **Mode tandai ON/OFF**: matikan kalau hanya ingin menggeser peta tanpa menambah titik.
-- **Unduh (GeoJSON)**: simpan semua titik sebagai file `.geojson` yang bisa dibuka di QGIS, Google Earth Pro, atau geojson.io.
-- **Pilihan tampilan**: Satelit atau Peta biasa, dengan label nama tempat yang bisa dinyalakan.
+1. **Gambar area**: klik sudut-sudut batas kebun di peta, lalu klik **Selesai**.
+2. **Pilih jarak tanam** (pola segitiga sama sisi). Pilihan kerapatan mengikuti Tabel 14 Lampiran Permentan No. 131/Permentan/OT.140/12/2013:
 
-Titik tersimpan otomatis di browser yang dipakai. Kalau membuka di browser/perangkat lain, atau riwayat browser dihapus, titiknya tidak ikut. Pakai **Unduh (GeoJSON)** untuk menyimpan cadangannya.
+   | Kerapatan | Dalam barisan × antar barisan |
+   |---|---|
+   | ±143 pohon/ha (default) | 9,10 × 7,70 m |
+   | ±136 pohon/ha | 9,20 × 7,97 m |
+   | ±130 pohon/ha | 9,42 × 8,16 m |
+   | ±128 pohon/ha | 9,50 × 8,23 m |
+   | ±148–150 pohon/ha (daerah endemik Ganoderma) | 8,77 × 7,60 m |
 
-## Mengganti lokasi awal peta
+   Arah barisan default Utara–Selatan (0°), bisa diubah.
+3. **Sempadan sungai**: default 100 m (sungai besar) dan 50 m (sungai kecil). Angka ini mengikuti Permen PUPR No. 28/PRT/M/2015 Pasal 6 untuk sungai tidak bertanggul di luar kawasan perkotaan. Sungai bisa digambar manual, atau diambil otomatis dari OpenStreetMap (bersama data jalan).
+4. **Zona larangan**: gambar area yang tidak ditanami (rumah, kuburan, jurang, gambut tebal, kawasan lindung, dll.).
+5. Klik **Buat titik tanam**. Titik hijau adalah usulan lokasi pokok sawit. Hasilnya bisa diunduh sebagai GeoJSON (titik + area + sungai + zona) untuk dibuka di QGIS atau Google Earth Pro.
 
-Di `index.html`, ubah baris:
+> **Batasan**: alat bantu perencanaan, bukan pengganti survei lapangan. Belum memperhitungkan kemiringan lereng, ketebalan gambut, status kawasan (APL/kawasan hutan), dan garis sempadan yang ditetapkan pemerintah daerah. Sempadan dihitung dari garis tengah sungai. Untuk sungai lebar, tambahkan ½ lebar sungai. Jarak dari batas area dan dari jalan adalah asumsi yang bisa diubah, bukan angka dari peraturan.
 
-```js
-const AWAL = [-6.5547, 106.7256]; // IPB Dramaga
-```
+## Fitur lain
 
-## Sumber data
+- **Cari lokasi**: nama tempat, alamat, atau koordinat (`-6.5547, 106.7256`).
+- **Titik merah**: klik di peta untuk menandai, beri nama, unduh GeoJSON.
+- Semua data tersimpan di browser yang dipakai. Unduh GeoJSON sebagai cadangan.
 
-- Library peta: [Leaflet](https://leafletjs.com/)
-- Citra satelit & label: Esri World Imagery
-- Peta biasa & pencarian: © kontributor OpenStreetMap (Nominatim)
+## Sumber
 
-## Menyalakan GitHub Pages
-
-**Settings → Pages → Source: Deploy from a branch → Branch: `main` / `(root)` → Save**.
+- Permentan No. 131/Permentan/OT.140/12/2013 tentang Pedoman Budidaya Kelapa Sawit yang Baik
+- Permen PUPR No. 28/PRT/M/2015 tentang Penetapan Garis Sempadan Sungai dan Garis Sempadan Danau
+- Peta: [Leaflet](https://leafletjs.com/), citra Esri World Imagery, © kontributor OpenStreetMap (Nominatim, Overpass), [Turf.js](https://turfjs.org/)

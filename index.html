@@ -270,7 +270,6 @@
           <div class="gagal" id="pesan-cari"></div>
           <div class="baris-btn">
             <button type="button" class="btn" id="lokasi-saya">Pakai lokasi saya</button>
-            <button type="button" class="btn" id="lokasi-contoh">Lihat contoh</button>
           </div>
           <div class="tips">
             <b>Cara menggeser peta</b>
@@ -603,8 +602,6 @@
       { enableHighAccuracy: true, timeout: 15000 }
     );
   });
-  const CONTOH_PUSAT = [0.4065, 101.2470]; // contoh lokasi: Kampar, Riau
-  $("lokasi-contoh").addEventListener("click", () => { peta.flyTo(CONTOH_PUSAT, 16); toast("Contoh lokasi: Kampar, Riau. Perbesar peta untuk melihat lebih jelas."); });
 
   // =====================================================================
   //  DATA RENCANA

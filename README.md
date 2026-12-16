@@ -8,7 +8,7 @@ Buka online: https://palong-url.github.io/Maps/ (setelah GitHub Pages dinyalakan
 
 Buka halamannya, lalu ikuti **5 langkah** di panel samping. Saat pertama dibuka, ada panduan singkat. Bisa dibuka lagi lewat tombol **Cara pakai**.
 
-1. **Lokasi**: cari nama desa, pakai lokasi HP, atau lihat contoh.
+1. **Lokasi**: cari nama desa atau pakai lokasi HP.
 2. **Batas**: tekan *Mulai menggambar*, klik setiap sudut kebun, lalu tekan *Selesai*.
 3. **Larangan** (boleh dilewati): sungai dicari otomatis. Bisa juga gambar sungai dan area yang tidak ditanami (rumah, makam, jurang).
 4. **Jarak**: pilih Standar (±143 pohon/ha) atau pilihan lain.

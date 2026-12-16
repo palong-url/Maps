@@ -643,13 +643,30 @@
       `way["waterway"~"^(river|stream)$"](${s},${w},${n},${e});` +
       `way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|track|living_street|road)$"](${s},${w},${n},${e});` +
       `);out geom;`;
-    const res = await fetch("https://overpass-api.de/api/interpreter", {
-      method: "POST",
-      body: "data=" + encodeURIComponent(q),
-      headers: { "Content-Type": "application/x-www-form-urlencoded" }
-    });
-    if (!res.ok) throw new Error("Overpass " + res.status);
-    const data = await res.json();
+    // Beberapa server Overpass: kalau satu penuh/gagal, coba yang berikutnya
+    const SERVER = [
+      "https://overpass-api.de/api/interpreter",
+      "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+      "https://overpass.kumi.systems/api/interpreter",
+      "https://overpass.private.coffee/api/interpreter"
+    ];
+    let data = null, galat = null;
+    for (const url of SERVER) {
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          body: "data=" + encodeURIComponent(q),
+          headers: { "Content-Type": "application/x-www-form-urlencoded" }
+        });
+        if (!res.ok) throw new Error("Overpass " + res.status);
+        const teks = await res.text();
+        const d = JSON.parse(teks);              // server sibuk kadang membalas HTML/XML
+        if (!d || !Array.isArray(d.elements)) throw new Error("Balasan tidak valid");
+        data = d;
+        break;
+      } catch (e) { galat = e; }
+    }
+    if (!data) throw galat || new Error("Semua server Overpass gagal");
     const sungai = [], jalan = [];
     (data.elements || []).forEach(el => {
       if (!el.geometry || el.geometry.length < 2) return;

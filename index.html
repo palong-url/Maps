@@ -458,14 +458,18 @@
   //  PETA DASAR
   // =====================================================================
   const AWAL = [-6.5547, 106.7256];
-  const peta = L.map("peta", { zoomControl: true }).setView(AWAL, 15);
+  // Zoom maksimal peta 21. Citra Esri di banyak daerah pedesaan hanya tersedia
+  // sampai level 17, jadi di atas itu Leaflet memperbesar gambar level 17
+  // (maxNativeZoom) alih-alih menampilkan kotak "Map data not yet available".
+  const ZOOM_MAKS = 21;
+  const peta = L.map("peta", { zoomControl: true, maxZoom: ZOOM_MAKS }).setView(AWAL, 15);
   const kanvas = L.canvas({ padding: 0.5 });
   const satelit = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    { maxZoom: 19, attribution: "Citra &copy; Esri, Maxar, Earthstar Geographics" });
+    { maxZoom: ZOOM_MAKS, maxNativeZoom: 17, attribution: "Citra &copy; Esri, Maxar, Earthstar Geographics" });
   const label = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
-    { maxZoom: 19, attribution: "Label &copy; Esri" });
+    { maxZoom: ZOOM_MAKS, maxNativeZoom: 17, attribution: "Label &copy; Esri" });
   const petaBiasa = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-    { maxZoom: 19, attribution: "&copy; kontributor OpenStreetMap" });
+    { maxZoom: ZOOM_MAKS, maxNativeZoom: 19, attribution: "&copy; kontributor OpenStreetMap" });
   satelit.addTo(peta);
   L.control.layers({ "Foto satelit": satelit, "Peta jalan": petaBiasa }, { "Nama tempat": label }, { collapsed: true }).addTo(peta);
   L.control.scale({ imperial: false }).addTo(peta);

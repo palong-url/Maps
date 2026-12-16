@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Peta Lokasi</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #f5f5f5;
+      color: #222;
+    }
+    header {
+      padding: 1.5rem 1rem 0.5rem;
+      text-align: center;
+    }
+    header h1 { margin: 0 0 0.25rem; font-size: 1.6rem; }
+    header p  { margin: 0; color: #555; }
+    main {
+      max-width: 1000px;
+      margin: 1rem auto;
+      padding: 0 1rem;
+    }
+    .peta {
+      width: 100%;
+      height: 70vh;
+      min-height: 350px;
+      border: 0;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+    }
+    .keterangan {
+      font-size: 0.9rem;
+      color: #666;
+      margin-top: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Peta Lokasi</h1>
+    <p>Tampilan citra satelit</p>
+  </header>
+
+  <main>
+    <!--
+      Cara mengganti lokasi:
+      - q=LINTANG,BUJUR  → koordinat lokasi (klik kanan titik di Google Maps, lalu klik angka koordinatnya untuk menyalin)
+      - t=k              → tampilan satelit (hapus "&t=k" untuk peta biasa)
+      - z=16             → tingkat zoom (makin besar, makin dekat)
+    -->
+    <iframe
+      class="peta"
+      src="https://maps.google.com/maps?q=-6.5547,106.7256&t=k&z=16&output=embed"
+      loading="lazy"
+      allowfullscreen
+      referrerpolicy="no-referrer-when-downgrade"
+      title="Peta citra satelit">
+    </iframe>
+    <p class="keterangan">Sumber peta: Google Maps</p>
+  </main>
+</body>
+</html>

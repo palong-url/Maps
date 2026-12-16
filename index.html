@@ -4,7 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Peta Lokasi</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <style>
+    * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -12,23 +15,15 @@
       color: #222;
     }
     header {
-      padding: 1.5rem 1rem 0.5rem;
+      padding: 1.25rem 1rem 0.25rem;
       text-align: center;
     }
     header h1 { margin: 0 0 0.25rem; font-size: 1.6rem; }
-    header p  { margin: 0; color: #555; }
+    header p  { margin: 0; color: #555; font-size: 0.95rem; }
     main {
-      max-width: 1000px;
+      max-width: 1100px;
       margin: 1rem auto;
       padding: 0 1rem;
-    }
-    .peta {
-      width: 100%;
-      height: 70vh;
-      min-height: 350px;
-      border: 0;
-      border-radius: 10px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
     }
     .cari {
       display: flex;
@@ -43,8 +38,7 @@
       border: 1px solid #ccc;
       border-radius: 8px;
     }
-    .cari select,
-    .cari button {
+    button {
       padding: 0.6rem 0.9rem;
       font-size: 1rem;
       border-radius: 8px;
@@ -52,73 +46,371 @@
       background: #fff;
       cursor: pointer;
     }
-    .cari button {
+    button.utama {
       background: #1a73e8;
       color: #fff;
       border-color: #1a73e8;
     }
-    .keterangan {
-      font-size: 0.9rem;
-      color: #666;
-      margin-top: 0.5rem;
+    button.bahaya { color: #c62828; border-color: #e0a0a0; }
+    .tata {
+      display: grid;
+      grid-template-columns: 1fr 280px;
+      gap: 1rem;
     }
+    @media (max-width: 800px) {
+      .tata { grid-template-columns: 1fr; }
+    }
+    #peta {
+      width: 100%;
+      height: 70vh;
+      min-height: 380px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+    }
+    #peta.mode-tandai { cursor: crosshair; }
+    .panel {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+      padding: 0.9rem;
+      max-height: 70vh;
+      overflow: auto;
+    }
+    .panel h2 { font-size: 1.05rem; margin: 0 0 0.5rem; }
+    .panel .petunjuk { font-size: 0.85rem; color: #666; margin: 0 0 0.75rem; }
+    .panel .tombol { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+    .panel .tombol button { font-size: 0.85rem; padding: 0.4rem 0.6rem; }
+    #daftar { list-style: none; margin: 0; padding: 0; }
+    #daftar li {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.45rem 0.3rem;
+      border-bottom: 1px solid #eee;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    #daftar li:hover { background: #f5f8ff; }
+    #daftar .titik {
+      width: 12px; height: 12px; border-radius: 50%;
+      background: #e53935; border: 2px solid #fff;
+      box-shadow: 0 0 0 1px #e53935; flex: none;
+    }
+    #daftar .nama { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #daftar .kosong { color: #888; cursor: default; }
+    .popup input {
+      width: 100%;
+      padding: 0.35rem 0.5rem;
+      font-size: 0.9rem;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      margin: 0.3rem 0;
+    }
+    .popup .koordinat { font-size: 0.8rem; color: #666; }
+    .popup .aksi { display: flex; gap: 0.4rem; margin-top: 0.3rem; }
+    .popup .aksi button { font-size: 0.8rem; padding: 0.3rem 0.55rem; }
+    .keterangan { font-size: 0.85rem; color: #666; margin-top: 0.5rem; }
+    #pesan { font-size: 0.9rem; color: #c62828; min-height: 1.2em; margin: -0.25rem 0 0.5rem; }
   </style>
 </head>
 <body>
   <header>
     <h1>Peta Lokasi</h1>
-    <p>Tampilan citra satelit</p>
+    <p>Cari tempat, lalu klik di peta untuk menaruh titik merah</p>
   </header>
 
   <main>
     <form id="form-cari" class="cari">
       <input id="input-cari" type="search" placeholder="Cari tempat, alamat, atau koordinat (mis. Monas Jakarta)" aria-label="Cari lokasi" required>
-      <select id="pilih-tampilan" aria-label="Jenis tampilan">
-        <option value="k">Satelit</option>
-        <option value="h">Satelit + label</option>
-        <option value="m">Peta biasa</option>
-      </select>
-      <button type="submit">Cari</button>
+      <button type="submit" class="utama">Cari</button>
     </form>
-    <!--
-      Cara mengganti lokasi:
-      - q=LINTANG,BUJUR  → koordinat lokasi (klik kanan titik di Google Maps, lalu klik angka koordinatnya untuk menyalin)
-      - t=k              → tampilan satelit (hapus "&t=k" untuk peta biasa)
-      - z=16             → tingkat zoom (makin besar, makin dekat)
-    -->
-    <iframe
-      id="peta"
-      class="peta"
-      src="https://maps.google.com/maps?q=-6.5547,106.7256&t=k&z=16&output=embed"
-      loading="lazy"
-      allowfullscreen
-      referrerpolicy="no-referrer-when-downgrade"
-      title="Peta citra satelit">
-    </iframe>
-    <p class="keterangan">Sumber peta: Google Maps</p>
+    <div id="pesan"></div>
+
+    <div class="tata">
+      <div id="peta" class="mode-tandai"></div>
+
+      <aside class="panel">
+        <h2>Titik yang ditandai (<span id="jumlah">0</span>)</h2>
+        <p class="petunjuk">Klik di peta untuk menambah titik. Klik titik merah untuk memberi nama atau menghapusnya. Titik tersimpan otomatis di browser ini.</p>
+        <div class="tombol">
+          <button type="button" id="tombol-mode">Mode tandai: ON</button>
+          <button type="button" id="tombol-unduh">Unduh (GeoJSON)</button>
+          <button type="button" id="tombol-hapus-semua" class="bahaya">Hapus semua</button>
+        </div>
+        <ul id="daftar"></ul>
+      </aside>
+    </div>
+
+    <p class="keterangan">Citra satelit &amp; label: Esri · Peta biasa &amp; pencarian: OpenStreetMap</p>
   </main>
 
   <script>
-    const form = document.getElementById("form-cari");
-    const input = document.getElementById("input-cari");
-    const tampilan = document.getElementById("pilih-tampilan");
-    const peta = document.getElementById("peta");
-    let lokasi = "-6.5547,106.7256";
+    // ---------- Peta & lapisan ----------
+    const AWAL = [-6.5547, 106.7256]; // IPB Dramaga
+    const peta = L.map("peta").setView(AWAL, 16);
 
-    function muatPeta() {
-      peta.src = "https://maps.google.com/maps?q=" + encodeURIComponent(lokasi) +
-                 "&t=" + tampilan.value + "&z=16&output=embed";
+    const satelit = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      { maxZoom: 19, attribution: "Citra &copy; Esri, Maxar, Earthstar Geographics" }
+    );
+    const label = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+      { maxZoom: 19, attribution: "Label &copy; Esri" }
+    );
+    const petaBiasa = L.tileLayer(
+      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      { maxZoom: 19, attribution: "&copy; kontributor OpenStreetMap" }
+    );
+
+    satelit.addTo(peta);
+    L.control.layers(
+      { "Satelit": satelit, "Peta biasa": petaBiasa },
+      { "Label nama tempat": label },
+      { collapsed: false }
+    ).addTo(peta);
+    L.control.scale({ imperial: false }).addTo(peta);
+
+    // ---------- Titik merah ----------
+    const KUNCI = "peta-titik-merah";
+    let titik = [];           // { id, lat, lng, nama }
+    const penanda = {};       // id -> L.circleMarker
+    let modeTandai = true;
+
+    const gayaTitik = {
+      radius: 8,
+      color: "#ffffff",
+      weight: 2,
+      fillColor: "#e53935",
+      fillOpacity: 1
+    };
+
+    function simpan() {
+      try { localStorage.setItem(KUNCI, JSON.stringify(titik)); } catch (e) {}
+    }
+    function muat() {
+      try {
+        const data = JSON.parse(localStorage.getItem(KUNCI) || "[]");
+        if (Array.isArray(data)) return data;
+      } catch (e) {}
+      return [];
     }
 
-    form.addEventListener("submit", function (e) {
-      e.preventDefault();
-      const kata = input.value.trim();
-      if (!kata) return;
-      lokasi = kata;
-      muatPeta();
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    function isiPopup(t) {
+      return `
+        <div class="popup">
+          <strong>Titik</strong>
+          <input type="text" value="${escapeHtml(t.nama)}" placeholder="Nama titik" data-id="${t.id}" class="input-nama">
+          <div class="koordinat">${t.lat.toFixed(6)}, ${t.lng.toFixed(6)}</div>
+          <div class="aksi">
+            <button type="button" class="simpan-nama" data-id="${t.id}">Simpan</button>
+            <button type="button" class="hapus-titik bahaya" data-id="${t.id}">Hapus</button>
+          </div>
+        </div>`;
+    }
+
+    function gambarTitik(t) {
+      const m = L.circleMarker([t.lat, t.lng], gayaTitik)
+        .bindPopup(isiPopup(t))
+        .bindTooltip(t.nama, { direction: "top", offset: [0, -8] })
+        .addTo(peta);
+      penanda[t.id] = m;
+    }
+
+    function tambahTitik(lat, lng, nama) {
+      const t = {
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        lat, lng,
+        nama: nama || "Titik " + (titik.length + 1)
+      };
+      titik.push(t);
+      gambarTitik(t);
+      simpan();
+      perbaruiDaftar();
+      return t;
+    }
+
+    function hapusTitik(id) {
+      titik = titik.filter(t => t.id !== id);
+      if (penanda[id]) { peta.removeLayer(penanda[id]); delete penanda[id]; }
+      simpan();
+      perbaruiDaftar();
+    }
+
+    function ubahNama(id, nama) {
+      const t = titik.find(x => x.id === id);
+      if (!t) return;
+      t.nama = nama.trim() || t.nama;
+      const m = penanda[id];
+      m.setPopupContent(isiPopup(t));
+      m.setTooltipContent(t.nama);
+      simpan();
+      perbaruiDaftar();
+    }
+
+    function perbaruiDaftar() {
+      const ul = document.getElementById("daftar");
+      document.getElementById("jumlah").textContent = titik.length;
+      if (!titik.length) {
+        ul.innerHTML = '<li class="kosong">Belum ada titik.</li>';
+        return;
+      }
+      ul.innerHTML = titik.map(t =>
+        `<li data-id="${t.id}"><span class="titik"></span><span class="nama">${escapeHtml(t.nama)}</span></li>`
+      ).join("");
+    }
+
+    // Klik peta → tambah titik
+    peta.on("click", function (e) {
+      if (!modeTandai) return;
+      const asal = e.originalEvent && e.originalEvent.target;
+      if (asal && asal.closest && asal.closest(".leaflet-popup, .leaflet-control")) return;
+      const t = tambahTitik(e.latlng.lat, e.latlng.lng);
+      penanda[t.id].openPopup();
     });
 
-    tampilan.addEventListener("change", muatPeta);
+    // Tombol di dalam popup
+    peta.on("popupopen", function (e) {
+      const el = e.popup.getElement();
+      L.DomEvent.disableClickPropagation(el);
+      const input = el.querySelector(".input-nama");
+      if (input) {
+        input.select();
+        input.addEventListener("keydown", ev => {
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            const id = input.dataset.id, nama = input.value;
+            setTimeout(() => { ubahNama(id, nama); peta.closePopup(); }, 0);
+          }
+        });
+      }
+      // Perubahan dijalankan setelah event klik selesai, supaya klik tombol
+      // tidak ikut terbaca sebagai klik di peta (yang menambah titik baru).
+      el.querySelector(".simpan-nama")?.addEventListener("click", ev => {
+        L.DomEvent.stop(ev);
+        const id = ev.currentTarget.dataset.id, nama = input.value;
+        setTimeout(() => { ubahNama(id, nama); peta.closePopup(); }, 0);
+      });
+      el.querySelector(".hapus-titik")?.addEventListener("click", ev => {
+        L.DomEvent.stop(ev);
+        const id = ev.currentTarget.dataset.id;
+        setTimeout(() => hapusTitik(id), 0);
+      });
+    });
+
+    // Klik daftar → terbang ke titik
+    document.getElementById("daftar").addEventListener("click", function (e) {
+      const li = e.target.closest("li[data-id]");
+      if (!li) return;
+      const m = penanda[li.dataset.id];
+      if (m) { peta.flyTo(m.getLatLng(), Math.max(peta.getZoom(), 17)); m.openPopup(); }
+    });
+
+    // Mode tandai on/off
+    document.getElementById("tombol-mode").addEventListener("click", function () {
+      modeTandai = !modeTandai;
+      this.textContent = "Mode tandai: " + (modeTandai ? "ON" : "OFF");
+      document.getElementById("peta").classList.toggle("mode-tandai", modeTandai);
+    });
+
+    // Hapus semua
+    document.getElementById("tombol-hapus-semua").addEventListener("click", function () {
+      if (!titik.length) return;
+      if (!confirm("Hapus semua " + titik.length + " titik?")) return;
+      Object.values(penanda).forEach(m => peta.removeLayer(m));
+      for (const k in penanda) delete penanda[k];
+      titik = [];
+      simpan();
+      perbaruiDaftar();
+    });
+
+    // Unduh GeoJSON
+    document.getElementById("tombol-unduh").addEventListener("click", function () {
+      const geojson = {
+        type: "FeatureCollection",
+        features: titik.map(t => ({
+          type: "Feature",
+          properties: { nama: t.nama },
+          geometry: { type: "Point", coordinates: [t.lng, t.lat] }
+        }))
+      };
+      const blob = new Blob([JSON.stringify(geojson, null, 2)], { type: "application/geo+json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "titik-peta.geojson";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    // ---------- Pencarian ----------
+    const pesan = document.getElementById("pesan");
+    let penandaCari = null;
+
+    document.getElementById("form-cari").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const kata = document.getElementById("input-cari").value.trim();
+      if (!kata) return;
+      pesan.textContent = "";
+
+      // Kalau yang diketik koordinat "lat, lng", langsung pakai
+      const k = kata.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/);
+      if (k) {
+        tampilkanHasil(parseFloat(k[1]), parseFloat(k[2]), kata, false, "Titik " + (titik.length + 1));
+        return;
+      }
+
+      try {
+        const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=id&q=" + encodeURIComponent(kata);
+        const res = await fetch(url, { headers: { "Accept": "application/json" } });
+        const data = await res.json();
+        if (!data.length) { pesan.textContent = "Tempat tidak ditemukan. Coba tambahkan nama kota."; return; }
+        const h = data[0];
+        if (h.boundingbox) {
+          const b = h.boundingbox.map(Number);
+          peta.flyToBounds([[b[0], b[2]], [b[1], b[3]]], { maxZoom: 17 });
+        }
+        tampilkanHasil(parseFloat(h.lat), parseFloat(h.lon), h.display_name, !!h.boundingbox);
+      } catch (err) {
+        pesan.textContent = "Pencarian gagal. Periksa koneksi internet lalu coba lagi.";
+      }
+    });
+
+    function tampilkanHasil(lat, lng, judul, sudahTerbang, namaTitik) {
+      if (!sudahTerbang) peta.flyTo([lat, lng], 17);
+      if (penandaCari) peta.removeLayer(penandaCari);
+      penandaCari = L.marker([lat, lng]).addTo(peta)
+        .bindPopup(`<div class="popup"><strong>Hasil pencarian</strong><div class="koordinat">${escapeHtml(judul)}</div>
+          <div class="aksi"><button type="button" id="tandai-hasil">Tandai titik merah di sini</button></div></div>`)
+        .openPopup();
+      penandaCari.on("popupopen", pasangTombolHasil);
+      pasangTombolHasil();
+
+      function pasangTombolHasil() {
+        setTimeout(() => {
+          const b = document.getElementById("tandai-hasil");
+          if (!b) return;
+          b.onclick = (ev) => {
+            L.DomEvent.stop(ev);
+            setTimeout(tandaiHasil, 0);
+          };
+          function tandaiHasil() {
+            const nama = namaTitik || judul.split(",")[0];
+            peta.removeLayer(penandaCari);
+            penandaCari = null;
+            const t = tambahTitik(lat, lng, nama);
+            penanda[t.id].openPopup();
+          }
+        }, 0);
+      }
+    }
+
+    // ---------- Mulai ----------
+    titik = muat();
+    titik.forEach(gambarTitik);
+    perbaruiDaftar();
   </script>
 </body>
 </html>

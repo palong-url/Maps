@@ -30,6 +30,33 @@
       border-radius: 10px;
       box-shadow: 0 2px 10px rgba(0,0,0,0.15);
     }
+    .cari {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+    }
+    .cari input {
+      flex: 1 1 250px;
+      padding: 0.6rem 0.8rem;
+      font-size: 1rem;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+    }
+    .cari select,
+    .cari button {
+      padding: 0.6rem 0.9rem;
+      font-size: 1rem;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      background: #fff;
+      cursor: pointer;
+    }
+    .cari button {
+      background: #1a73e8;
+      color: #fff;
+      border-color: #1a73e8;
+    }
     .keterangan {
       font-size: 0.9rem;
       color: #666;
@@ -44,6 +71,15 @@
   </header>
 
   <main>
+    <form id="form-cari" class="cari">
+      <input id="input-cari" type="search" placeholder="Cari tempat, alamat, atau koordinat (mis. Monas Jakarta)" aria-label="Cari lokasi" required>
+      <select id="pilih-tampilan" aria-label="Jenis tampilan">
+        <option value="k">Satelit</option>
+        <option value="h">Satelit + label</option>
+        <option value="m">Peta biasa</option>
+      </select>
+      <button type="submit">Cari</button>
+    </form>
     <!--
       Cara mengganti lokasi:
       - q=LINTANG,BUJUR  → koordinat lokasi (klik kanan titik di Google Maps, lalu klik angka koordinatnya untuk menyalin)
@@ -51,6 +87,7 @@
       - z=16             → tingkat zoom (makin besar, makin dekat)
     -->
     <iframe
+      id="peta"
       class="peta"
       src="https://maps.google.com/maps?q=-6.5547,106.7256&t=k&z=16&output=embed"
       loading="lazy"
@@ -60,5 +97,28 @@
     </iframe>
     <p class="keterangan">Sumber peta: Google Maps</p>
   </main>
+
+  <script>
+    const form = document.getElementById("form-cari");
+    const input = document.getElementById("input-cari");
+    const tampilan = document.getElementById("pilih-tampilan");
+    const peta = document.getElementById("peta");
+    let lokasi = "-6.5547,106.7256";
+
+    function muatPeta() {
+      peta.src = "https://maps.google.com/maps?q=" + encodeURIComponent(lokasi) +
+                 "&t=" + tampilan.value + "&z=16&output=embed";
+    }
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      const kata = input.value.trim();
+      if (!kata) return;
+      lokasi = kata;
+      muatPeta();
+    });
+
+    tampilan.addEventListener("change", muatPeta);
+  </script>
 </body>
 </html>
